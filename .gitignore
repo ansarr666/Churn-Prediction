@@ -20,4 +20,4 @@ Thumbs.db
 .DS_Store
 
 # Serialized models (large binary files)
-models/*.pkl
+# models/*.pkl  # Uncomment if you regenerate models and don't want to track them

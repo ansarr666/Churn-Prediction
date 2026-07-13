@@ -5,35 +5,34 @@
 
 # Predicting which customers are likely to leave a telecom company using machine learning.
 
+# Dataset : Telco Customer Churn · 7043 customers · 21 features  
+# Target : Churn (binary: Yes/No)
+# Approach : Compare Logistic Regression, Decision Tree, Random Forest and XGBoost 
+
 import os
 import pickle
 import warnings
 import pandas as pd
 from sklearn.model_selection import train_test_split
 from sklearn.feature_extraction import DictVectorizer
-from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score, classification_report
 
 warnings.filterwarnings('ignore')
 
 # 1. Data Loading & Initial Exploration
 
-df = pd.read_csv("data\WA_Fn-UseC_-Telco-Customer-Churn.csv")
+df = pd.read_csv("data/WA_Fn-UseC_-Telco-Customer-Churn.csv")
 
 # 2. Data Cleaning & Preprocessing
 
 df.columns = df.columns.str.lower().str.replace(' ', '_')   # Column normalization
-
-categorical_columns = df.select_dtypes(include="object").columns  
-
+categorical_columns = df.select_dtypes(include="object").columns
 for c in categorical_columns:
     df[c] = df[c].str.lower().str.replace(' ', '_')    # Categorical value normalization
-
 
 df['totalcharges'] = pd.to_numeric(df['totalcharges'], errors='coerce')  # TotalCharges type fix
 
 df['totalcharges'].isnull().sum()
-
 df = df.dropna(subset=["totalcharges"])  # There are 11 missing values in totalcharges. Inspecting these reveals they all have tenure = 0, representing brand new customers who haven't completed a billing cycle. I have imputed these missing values with 0 since they have not yet accumulated charges.
 
 df["churn"] = df["churn"].map({"no": 0, "yes": 1})  # Target encoding
@@ -67,19 +66,26 @@ df['is_high_risk'] = (
 # f. Tenure charges interaction
 df['tenure_charge_interaction'] = df['tenure'] * df['monthlycharges']
 
+columns_to_drop = [
+    'gender', 
+    'phoneservice', 
+    'multiplelines', 
+    'totalcharges', 
+    'avg_monthly_charge', 
+    'monthly_charge_diff', 
+    'has_streaming'
+]
 
+df.drop(columns=columns_to_drop, inplace=True, errors='ignore')
 
 categorical = [
-    'seniorcitizen', 'partner', 'dependents', 'multiplelines', 'internetservice', 'onlinesecurity', 
+    'seniorcitizen', 'partner', 'dependents', 'internetservice', 'onlinesecurity', 
     'onlinebackup', 'deviceprotection', 'techsupport', 'streamingtv',  'streamingmovies',
     'contract', 'paperlessbilling', 'paymentmethod', 'tenure_group'
 ]
-
 numerical = [
-    'tenure', 'monthlycharges', 'security_services', 'is_high_risk','tenure_charge_interaction',
-    'avg_monthly_charge', 'monthly_charge_diff', 'has_streaming'              
+    'tenure', 'monthlycharges', 'security_services', 'is_high_risk','tenure_charge_interaction'       
 ]
-
 
 # 4. Train/Val/Test Split
 
@@ -98,18 +104,6 @@ del df_test['churn']
  correct answers while it's trying to learn or make predictions
 '''
 
-columns_to_drop = [
-    'gender', 
-    'phoneservice', 
-    'multiplelines', 
-    'totalcharges', 
-    'avg_monthly_charge', 
-    'monthly_charge_diff', 
-    'has_streaming'
-]
-
-df.drop(columns=columns_to_drop, inplace=True, errors='ignore')
-
 dv = DictVectorizer(sparse=False)  # Practical choice that handles both categorical (one-hot) and numerical features in one step
 
 train_dicts = df_train[categorical + numerical].to_dict(orient='records')
@@ -120,16 +114,13 @@ X_test = dv.transform(test_dicts)
 
 # 5. Model Training
 
-from sklearn.linear_model import LogisticRegression
-
 model = LogisticRegression(max_iter=1000, random_state=1, class_weight='balanced')
 model.fit(X_train, y_train)
 
-y_pred = model.predict_proba(X_test)[:, 1] # Taking the first column cause we are only interested in the churn part
+y_pred = model.predict_proba(X_test)[:, 1] # Column index 1 = churn probability
 churn_decision = (y_pred >= 0.5)
 
 # 6. Evaluation Metrics
-
 
 auc_score = roc_auc_score(y_test, y_pred)  # Calculate ROC-AUC
 print(f"Test ROC-AUC: {auc_score:.4f}\n")
